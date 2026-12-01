@@ -448,7 +448,7 @@ public class ImportHelper {
         }
     }
 
-    // 读书笔记 CSV 格式：日期,成员,书名,作者,总页数,当前页,状态(0想读/1在读/2已读或中文),评分,备注
+    // 读书笔记 CSV 格式：日期,成员,书名,作者,总页数,当前页,状态(0想读/1在读/2已读或中文),评分,备注,开始时间,归档读后感
     private static BookRecord parseBookLine(String rawLine) {
         List<String> f = splitCsvLine(rawLine);
         if (f.size() < 4) return null;
@@ -493,6 +493,11 @@ public class ImportHelper {
             if (f.size() > 9) {
                 Date st = parseDate(f.get(9).trim());
                 if (st != null) b.setStartAt(st);
+            }
+            // 第 11 列（可选）：归档的完整读后感。旧备份无此列则保持空
+            if (f.size() > 10) {
+                String archived = f.get(10).trim();
+                if (!archived.isEmpty()) b.setFinishedNotes(archived);
             }
             return b;
         } catch (Exception e) {
@@ -1102,7 +1107,7 @@ public class ImportHelper {
         }
     }
 
-    // 读书笔记 Sheet 列：0=日期,1=成员,2=书名,3=作者,4=总页数,5=当前页,6=状态,7=评分,8=备注
+    // 读书笔记 Sheet 列：0=日期,1=成员,2=书名,3=作者,4=总页数,5=当前页,6=状态,7=评分,8=备注,9=开始时间,10=归档读后感
     private static BookRecord parseBookRow(Row row) {
         try {
             Date date = parseDate(cellToString(row.getCell(0)).trim());
@@ -1140,6 +1145,9 @@ public class ImportHelper {
                 Date st = parseDate(startStr);
                 if (st != null) b.setStartAt(st);
             }
+            // 第 11 列（可选）：归档的完整读后感；旧备份无此列时保持空
+            String finishedStr = cellToString(row.getCell(10)).trim();
+            if (!finishedStr.isEmpty()) b.setFinishedNotes(finishedStr);
             return b;
         } catch (Exception e) {
             return null;

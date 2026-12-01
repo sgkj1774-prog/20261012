@@ -362,7 +362,9 @@ public class BookAddActivity extends AppCompatActivity {
             int current = Integer.parseInt(editCurrentPage.getText().toString().trim());
             if (total > 0) {
                 int pct = (int) ((float) current / total * 100);
-                tvProgress.setText("阅读进度：" + pct + "%");
+                tvProgress.setText(pct >= 100
+                        ? "阅读进度：100%（保存后自动归档并生成完整读后感）"
+                        : "阅读进度：" + pct + "%");
                 tvProgress.setVisibility(View.VISIBLE);
             } else {
                 tvProgress.setVisibility(View.GONE);
@@ -388,8 +390,17 @@ public class BookAddActivity extends AppCompatActivity {
             if (!editCurrentPage.getText().toString().trim().isEmpty())
                 currentPage = Integer.parseInt(editCurrentPage.getText().toString().trim());
         } catch (NumberFormatException ignored) {}
+        if (totalPages > 0) {
+            if (currentPage < 0) currentPage = 0;
+            if (currentPage > totalPages) currentPage = totalPages;
+        }
 
         String notes = editNotes.getText().toString().trim();
+
+        // 阅读进度达到 100% 即视为读完；保存时自动归档并生成完整读后感
+        boolean progressComplete = totalPages > 0 && currentPage >= totalPages;
+        if (progressComplete) selectedStatus = 2;
+        boolean archived = progressComplete || selectedStatus == 2;
 
         BookRecord record = new BookRecord();
         if (editId != -1) record.setId(editId);
@@ -410,11 +421,14 @@ public class BookAddActivity extends AppCompatActivity {
             record.setCreatedAt(editingRecord.getCreatedAt());
         }
 
-        // 已读时：固化归档字段（读后感和页数绑定到归档版本）
-        if (selectedStatus == 2) {
-            record.setFinishedAt(new Date());
-            record.setFinishedPage(currentPage);
-            record.setFinishedNotes(notes.isEmpty() ? null : notes);
+        // 已读/进度100%时：把分段读后感按顺序拼成完整读后感，与页数一起固化到归档字段
+        if (archived) {
+            boolean wasArchived = editingRecord != null && editingRecord.getStatus() == 2
+                    && editingRecord.getFinishedAt() != null;
+            record.setFinishedAt(wasArchived ? editingRecord.getFinishedAt() : new Date());
+            record.setFinishedPage(currentPage > 0 ? currentPage : totalPages);
+            String fullReview = BookNote.composeFullReview(title, notes, bookNotes);
+            record.setFinishedNotes(fullReview.isEmpty() ? null : fullReview);
         } else {
             record.setFinishedAt(editingRecord != null ? editingRecord.getFinishedAt() : null);
             record.setFinishedPage(editingRecord != null ? editingRecord.getFinishedPage() : 0);
@@ -424,11 +438,16 @@ public class BookAddActivity extends AppCompatActivity {
         if (editId == -1) {
             long newId = repository.addBookRecord(record);
             bookId = (int) newId;
-            Toast.makeText(this, "添加成功", Toast.LENGTH_SHORT).show();
         } else {
             repository.updateBookRecord(record);
-            Toast.makeText(this, "保存成功", Toast.LENGTH_SHORT).show();
         }
+        String msg;
+        if (progressComplete && (editingRecord == null || editingRecord.getStatus() != 2)) {
+            msg = "阅读完成，已生成完整读后感";
+        } else {
+            msg = editId == -1 ? "添加成功" : "保存成功";
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
         // 段落读后感依赖书的 id，必须在书保存之后再写
         if (bookId > 0) persistNotes(bookId);
         setResult(RESULT_OK);

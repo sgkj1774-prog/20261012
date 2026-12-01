@@ -169,7 +169,7 @@ public class ExportHelper {
 
         writer.write("=== 读书笔记记录 ===");
         writer.newLine();
-        writer.write("日期,成员,书名,作者,总页数,当前页,状态,评分,备注,开始时间");
+        writer.write("日期,成员,书名,作者,总页数,当前页,状态,评分,备注,开始时间,归档读后感");
         writer.newLine();
         if (bookRecords != null) {
             for (BookRecord bk : bookRecords) {
@@ -177,13 +177,15 @@ public class ExportHelper {
                 // 读后感是长文本，保留换行（仅去 \r），由解析侧的多行引号处理还原
                 String notes = bk.getNotes() != null ? bk.getNotes().replace("\r", "") : "";
                 String statusStr = bk.getStatusText();
-                // 开始时间追加在末列，旧备份无此列时导入侧自动忽略
+                // 开始时间、归档读后感追加在末列，旧备份无这两列时导入侧自动忽略
                 String startStr = bk.getStartAt() != null ? DATE_FORMAT.format(bk.getStartAt()) : "";
-                writer.write(String.format(Locale.US, "%s,%s,%s,%s,%d,%d,%s,%d,%s,%s",
+                String finishedNotes = bk.getFinishedNotes() != null
+                        ? bk.getFinishedNotes().replace("\r", "") : "";
+                writer.write(String.format(Locale.US, "%s,%s,%s,%s,%d,%d,%s,%d,%s,%s,%s",
                         bk.getCreatedAt() != null ? DATE_FORMAT.format(bk.getCreatedAt()) : "",
                         escapeCsv(userName), escapeCsv(bk.getTitle()), escapeCsv(bk.getAuthor()),
                         bk.getTotalPages(), bk.getCurrentPage(), statusStr,
-                        bk.getRating(), escapeCsv(notes), startStr));
+                        bk.getRating(), escapeCsv(notes), startStr, escapeCsv(finishedNotes)));
                 writer.newLine();
             }
         }
@@ -491,7 +493,7 @@ public class ExportHelper {
 
         // ── 读书笔记 Sheet ──────────────────────────────────────────────
         Sheet bookSheet = workbook.createSheet("读书笔记记录");
-        String[] bkHeaders = {"日期","成员","书名","作者","总页数","当前页","状态","评分","备注","开始时间"};
+        String[] bkHeaders = {"日期","成员","书名","作者","总页数","当前页","状态","评分","备注","开始时间","归档读后感"};
         Row bkHeaderRow = bookSheet.createRow(0);
         for (int i = 0; i < bkHeaders.length; i++) bkHeaderRow.createCell(i).setCellValue(bkHeaders[i]);
         int bkRow = 1;
@@ -508,6 +510,7 @@ public class ExportHelper {
                 row.createCell(7).setCellValue(bk.getRating());
                 row.createCell(8).setCellValue(bk.getNotes() != null ? bk.getNotes() : "");
                 row.createCell(9).setCellValue(bk.getStartAt() != null ? DATE_FORMAT.format(bk.getStartAt()) : "");
+                row.createCell(10).setCellValue(bk.getFinishedNotes() != null ? bk.getFinishedNotes() : "");
             }
         }
         bookSheet.setColumnWidth(0, 18 * 256);
@@ -519,6 +522,8 @@ public class ExportHelper {
         bookSheet.setColumnWidth(6, 8 * 256);
         bookSheet.setColumnWidth(7, 6 * 256);
         bookSheet.setColumnWidth(8, 20 * 256);
+        bookSheet.setColumnWidth(9, 18 * 256);
+        bookSheet.setColumnWidth(10, 40 * 256);
 
         // ── 猫粮记录 Sheet ──────────────────────────────────────────────
         Sheet catFoodSheet = workbook.createSheet("猫粮记录");

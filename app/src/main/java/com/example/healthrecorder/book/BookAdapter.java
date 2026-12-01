@@ -6,9 +6,11 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.healthrecorder.R;
@@ -63,6 +65,9 @@ public class BookAdapter extends RecyclerView.Adapter<BookAdapter.VH> {
         }
         h.textStatus.setText(statusText);
         h.textStatus.getBackground().setTint(statusColor);
+        // 复用列表项时先复位，避免「在读」项残留读后感提示和点击
+        h.textReviewHint.setVisibility(View.GONE);
+        h.textFinishedNotes.setOnClickListener(null);
 
         // 在读：进度条
         if (r.getStatus() == 1) {
@@ -92,16 +97,32 @@ public class BookAdapter extends RecyclerView.Adapter<BookAdapter.VH> {
             } else {
                 h.textFinishedPage.setVisibility(View.GONE);
             }
-            // 归档读后感
-            if (r.getFinishedNotes() != null && !r.getFinishedNotes().isEmpty()) {
-                h.textFinishedNotes.setText(r.getFinishedNotes());
+            // 归档读后感：优先读归档快照，兼容旧数据直接读 notes
+            String archivedReview = r.getFinishedNotes() != null && !r.getFinishedNotes().isEmpty()
+                    ? r.getFinishedNotes() : r.getNotes();
+            if (archivedReview != null && !archivedReview.isEmpty()) {
+                h.textFinishedNotes.setText(archivedReview);
                 h.textFinishedNotes.setVisibility(View.VISIBLE);
-            } else if (r.getNotes() != null && !r.getNotes().isEmpty()) {
-                // 兼容旧数据：直接读 notes
-                h.textFinishedNotes.setText(r.getNotes());
-                h.textFinishedNotes.setVisibility(View.VISIBLE);
+                h.textReviewHint.setVisibility(View.VISIBLE);
+                final String review = archivedReview;
+                h.textFinishedNotes.setOnClickListener(v -> {
+                    TextView tv = new TextView(v.getContext());
+                    tv.setText(review);
+                    tv.setTextSize(15);
+                    tv.setTextColor(0xFF333333);
+                    tv.setPadding(24, 16, 24, 16);
+                    ScrollView sv = new ScrollView(v.getContext());
+                    sv.addView(tv);
+                    new AlertDialog.Builder(v.getContext())
+                            .setTitle("《" + r.getTitle() + "》读后感")
+                            .setView(sv)
+                            .setPositiveButton("关闭", null)
+                            .show();
+                });
             } else {
                 h.textFinishedNotes.setVisibility(View.GONE);
+                h.textReviewHint.setVisibility(View.GONE);
+                h.textFinishedNotes.setOnClickListener(null);
             }
         }
         // 想读
@@ -111,7 +132,8 @@ public class BookAdapter extends RecyclerView.Adapter<BookAdapter.VH> {
         }
 
         // 读后感图标
-        if (r.getNotes() != null && !r.getNotes().isEmpty()) {
+        if ((r.getNotes() != null && !r.getNotes().isEmpty())
+                || (r.getFinishedNotes() != null && !r.getFinishedNotes().isEmpty())) {
             h.textNotesIcon.setVisibility(View.VISIBLE);
         } else {
             h.textNotesIcon.setVisibility(View.GONE);
@@ -139,7 +161,7 @@ public class BookAdapter extends RecyclerView.Adapter<BookAdapter.VH> {
 
     static class VH extends RecyclerView.ViewHolder {
         TextView textTitle, textAuthor, textStatus, textProgress, textRating;
-        TextView textDate, textNotesIcon, textFinishedPage, textFinishedNotes;
+        TextView textDate, textNotesIcon, textFinishedPage, textFinishedNotes, textReviewHint;
         LinearLayout layoutProgress, layoutRating;
         ProgressBar progressBar;
 
@@ -154,6 +176,7 @@ public class BookAdapter extends RecyclerView.Adapter<BookAdapter.VH> {
             textNotesIcon = v.findViewById(R.id.textNotesIcon);
             textFinishedPage = v.findViewById(R.id.textFinishedPage);
             textFinishedNotes = v.findViewById(R.id.textFinishedNotes);
+            textReviewHint = v.findViewById(R.id.textReviewHint);
             layoutProgress = v.findViewById(R.id.layoutProgress);
             layoutRating = v.findViewById(R.id.layoutRating);
             progressBar = v.findViewById(R.id.progressBar);

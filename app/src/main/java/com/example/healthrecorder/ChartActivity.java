@@ -185,26 +185,17 @@ public class ChartActivity extends AppCompatActivity {
 
             // === 醒目标注最高/最低值（范围覆盖超过 90 天时只取最近 3 个月部分）===
             long cutoff90 = now - 90L * 24 * 3600 * 1000;
-            Entry maxE = null, minE = null;
-            for (Entry e : weightEntries) {
-                Record r = chartRecords.get((int) e.getX());
-                if (r.getDate().getTime() < cutoff90) continue;
-                if (maxE == null || e.getY() > maxE.getY()) maxE = e;
-                if (minE == null || e.getY() < minE.getY()) minE = e;
+            Entry maxE = findExtreme(weightEntries, cutoff90, true);
+            Entry minE = findExtreme(weightEntries, cutoff90, false);
+            if (maxE != null) {
+                lineData.addDataSet(extremeSet(maxE, "最高", Color.rgb(244, 67, 54), true));
             }
-            if (maxE == null && !weightEntries.isEmpty()) {
-                // 图内没有近 90 天的数据，退化为标注全图极值
-                for (Entry e : weightEntries) {
-                    if (maxE == null || e.getY() > maxE.getY()) maxE = e;
-                    if (minE == null || e.getY() < minE.getY()) minE = e;
-                }
-            }
-            if (maxE != null) lineData.addDataSet(extremeSet(maxE, "最高", Color.rgb(244, 67, 54)));
             if (minE != null && minE != maxE) {
-                lineData.addDataSet(extremeSet(minE, "最低", Color.rgb(33, 150, 243)));
+                lineData.addDataSet(extremeSet(minE, "最低", Color.rgb(33, 150, 243), true));
             }
 
             chartWeight.setData(lineData);
+            chartWeight.getDescription().setText("体重趋势 (kg)");
             chartWeight.setVisibleXRangeMinimum(10f);
             chartWeight.moveViewToX(weightEntries.size() - 1);
         } else {
@@ -238,7 +229,29 @@ public class ChartActivity extends AppCompatActivity {
             diaSet.setLineWidth(2f);
             diaSet.setCircleRadius(filtered.size() > 50 ? 2f : 4f);
             diaSet.setValueTextSize(0f);
-            chartBP.setData(new LineData(sysSet, diaSet));
+
+            // === 与体重趋势一致：收缩压/舒张压分别标注最近 90 天的最高与最低 ===
+            LineData bpData = new LineData(sysSet, diaSet);
+            long cutoff90 = now - 90L * 24 * 3600 * 1000;
+            Entry sysMax = findExtreme(sysEntries, cutoff90, true);
+            Entry sysMin = findExtreme(sysEntries, cutoff90, false);
+            Entry diaMax = findExtreme(diaEntries, cutoff90, true);
+            Entry diaMin = findExtreme(diaEntries, cutoff90, false);
+            if (sysMax != null) {
+                bpData.addDataSet(extremeSet(sysMax, "收缩压最高", Color.rgb(244, 67, 54), false));
+            }
+            if (sysMin != null && sysMin != sysMax) {
+                bpData.addDataSet(extremeSet(sysMin, "收缩压最低", Color.rgb(33, 150, 243), false));
+            }
+            if (diaMax != null) {
+                bpData.addDataSet(extremeSet(diaMax, "舒张压最高", Color.rgb(244, 67, 54), false));
+            }
+            if (diaMin != null && diaMin != diaMax) {
+                bpData.addDataSet(extremeSet(diaMin, "舒张压最低", Color.rgb(33, 150, 243), false));
+            }
+
+            chartBP.setData(bpData);
+            chartBP.getDescription().setText("血压变化 (mmHg)");
             chartBP.setVisibleXRangeMinimum(10f);
             chartBP.moveViewToX(sysEntries.size() - 1);
         } else {
@@ -250,8 +263,27 @@ public class ChartActivity extends AppCompatActivity {
         chartBP.invalidate();
     }
 
+    /**
+     * 找最近 90 天内某条曲线的最高/最低点；若窗口内没有数据则退化为整图极值。
+     * Entry 的 x 即 chartRecords 下标，日期可由此还原。
+     */
+    private Entry findExtreme(List<Entry> entries, long cutoff90, boolean max) {
+        Entry best = null;
+        for (Entry e : entries) {
+            Record r = chartRecords.get((int) e.getX());
+            if (r.getDate().getTime() < cutoff90) continue;
+            if (best == null || (max ? e.getY() > best.getY() : e.getY() < best.getY())) best = e;
+        }
+        if (best == null) {
+            for (Entry e : entries) {
+                if (best == null || (max ? e.getY() > best.getY() : e.getY() < best.getY())) best = e;
+            }
+        }
+        return best;
+    }
+
     /** 构造极值标注数据集：只画一个大圆点并带文字（如「最高 72.5」） */
-    private LineDataSet extremeSet(Entry e, String label, int color) {
+    private LineDataSet extremeSet(Entry e, String label, int color, boolean decimal) {
         LineDataSet set = new LineDataSet(
                 new ArrayList<>(Collections.singletonList(e)), label);
         set.setColor(color);
@@ -265,7 +297,10 @@ public class ChartActivity extends AppCompatActivity {
         set.setValueFormatter(new ValueFormatter() {
             @Override
             public String getPointLabel(Entry entry) {
-                return label + " " + String.format(Locale.US, "%.1f", entry.getY());
+                String value = decimal
+                        ? String.format(Locale.US, "%.1f", entry.getY())
+                        : String.format(Locale.US, "%d", Math.round(entry.getY()));
+                return label + " " + value;
             }
         });
         return set;

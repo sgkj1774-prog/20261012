@@ -384,6 +384,24 @@ public class DataManagementActivity extends AppCompatActivity {
                 for (com.example.healthrecorder.book.BookRecord bk : result.bookRecords) {
                     Integer uid = nameToId.get(bk.getUserName());
                     bk.setUserId(uid != null ? uid : 1);
+                    // 旧备份没有「归档读后感」列：读完的书若带分段笔记，导入时补生成完整读后感
+                    if (bk.getStatus() == 2
+                            && (bk.getFinishedNotes() == null || bk.getFinishedNotes().isEmpty())
+                            && bk.getPendingNotes() != null && !bk.getPendingNotes().isEmpty()) {
+                        String full = com.example.healthrecorder.book.BookNote.composeFullReview(
+                                bk.getTitle(), bk.getNotes(), bk.getPendingNotes());
+                        if (!full.isEmpty()) {
+                            bk.setFinishedNotes(full);
+                            if (bk.getFinishedPage() <= 0) {
+                                bk.setFinishedPage(bk.getCurrentPage() > 0
+                                        ? bk.getCurrentPage() : bk.getTotalPages());
+                            }
+                            if (bk.getFinishedAt() == null) {
+                                bk.setFinishedAt(bk.getCreatedAt() != null
+                                        ? bk.getCreatedAt() : new java.util.Date());
+                            }
+                        }
+                    }
                     long newBookId = repository.addBookRecord(bk);
                     bookInserted++;
                     // 该书的分段读后感需要真实 id，落库时一并写入

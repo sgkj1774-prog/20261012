@@ -49,6 +49,35 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:text="V1.4.16"
+                android:textSize="16sp"
+                android:textColor="#212121"
+                android:textStyle="bold"/>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="2026-12-01"
+                android:textSize="12sp"
+                android:textColor="#999999"
+                android:layout_marginBottom="8dp"/>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="• 血压变化图新增最高 / 最低气泡标注，收缩压与舒张压分别标注（与体重趋势一致）\n• 运动统计纳入徒步：新增本月 / 上月 / 本年徒步距离与时长，以及近 30 天徒步折线图，与跑步分开显示\n• 阅读进度达到 100% 自动归档：把分段读后感按页码合成完整读后感，列表可点击查看全文\n• 导出导入新增「归档读后感」列，旧备份仍可正常导入"
+                android:textSize="14sp"
+                android:textColor="#666666"
+                android:lineSpacingExtra="4dp"
+                android:layout_marginBottom="20dp"/>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#EEEEEE"
+                android:layout_marginBottom="16dp"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:text="V1.4.15"
                 android:textSize="16sp"
                 android:textColor="#212121"
